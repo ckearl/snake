@@ -41,6 +41,18 @@ The shuffle button at the bottom of Settings randomises every row.
 
 **Speed:** 135 ms per tile × multiplier — turtle 1.33 (180 ms), snake 1 (135 ms), bunny 0.67 (90 ms). Movement is smoothly interpolated between tiles.
 
+**Turning:** a turn counts for the square the head is sliding into. Everyone presses a little after they mean to, so a press that lands just after the head has moved on still turns at that square. How "just after" depends on your **turn timing**, set under Settings → **Calibrate**. Blocks slide toward the snake at its real speed; press any key as each one reaches the head. The middle of your 8 hits becomes your timing (e.g. +40ms means you press 40ms late). The window is that plus 20ms, never more than one move. A turn pressed that late also **saves you from a crash**: run straight into a wall and turn a moment too late, and the crash is held for that window and taken back. Mashing keys gives at most two turns in a burst; a late turn counts as one of them.
+
+**Presets:** the bar at the top of Settings (and of the stream panel) saves your setup under a name. Pick it from the list to put everything back in one go. Game presets hold the seven rows plus the blend; stream presets hold every command's switch and cooldown plus the all-of-chat limit (not the channel). Applying a game preset clears chat's temporary changes. **⋯** renames, overwrites with the current settings, exports a `.json`, or deletes. **Import JSON** takes a dropped file, a picked file, or pasted text, and adds it to the list without applying it. The file looks like:
+
+```json
+{ "snake": "preset", "version": 1, "kind": "game", "name": "Chill",
+  "settings": { "fruit": "apple", "mode": "classic", "count": "one", "speed": "normal",
+                "size": "medium", "skin": "purple", "theme": "ocean", "blend": [] } }
+```
+
+Anything unknown is ignored and anything missing takes its default.
+
 ## Twitch chat
 Open the game with `?channel=yourchannel` (e.g. `http://localhost:8080/?channel=ckearl`), or open the
 **Stream** panel (speech-bubble button in the top bar, or the broadcast button at the bottom of Settings)
@@ -95,6 +107,11 @@ your own settings come back. A toast credits the viewer for each action. With `?
 - `src/sound.js` — WebAudio blips (eat / die / start / win jingle, a note per turn direction, mode sounds), mute persisted.
 - `src/effects.js` — win fireworks, dizzy stars for the loss bonk, confetti for a cleared mine field, the blast when one goes off.
 - Tests: `test/game.test.js` (rules), `test/modes.test.js` (walls/portals), `test/box.test.js` (box mode), `test/poison.test.js` (poison mode), `test/mines.test.js` (mines mode), `test/key.test.js` (keys mode), `test/shield.test.js` (shields mode), `test/render.test.js` (smooth movement), `test/actions.test.js` (chat actions), `test/commands.test.js` (commands + IRC parsing), `test/blender.test.js` (blends: how each pair of modes combines), `test/blender-fuzz.test.js` (seeded random games in every pair of modes, bigger blends and all ten, checking the board stays sound after every move).
+- `src/turning.js` — turn timing: the late window, late presses, calibration maths.
+- `src/calibrate.js` — the calibration screen.
+- `src/presets.js` — saved presets: storage, matching, JSON import/export, cleaning.
+- `src/presetbar.js` — the preset bar UI (settings screen and stream panel).
+- Tests also: `test/turning.test.js` (timing maths), `test/zigzag.test.js` (a timed 2-wide zig-zag and crash saves through the real rules), `test/presets.test.js` (presets).
 - `src/main.js` — screens (menu, settings, play), input, game loop, layout.
 - `style.css` — layout and UI styling.
 
