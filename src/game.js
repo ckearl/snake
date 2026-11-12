@@ -123,6 +123,7 @@ export function createGame({ cols, rows, fruitCount = 1, mode = 'classic', rng =
     ],
     dir: 'right',
     turnQueue: [],
+    burst: 0, // 1 right after a late turn: it used one of the burst's two turns
     fruitCount,
     foods: [], // { x, y, pair? } – pair links portal twins
     walls: [], // wall mode blocks
@@ -164,7 +165,8 @@ export function queueTurn(state, dir) {
     ? state.turnQueue[state.turnQueue.length - 1]
     : state.dir;
   if (dir === last || dir === OPPOSITE[last]) return;
-  if (state.turnQueue.length >= MAX_QUEUED_TURNS) return;
+  // At most two turns per burst; a late turn just taken counts as one.
+  if (state.turnQueue.length + state.burst >= MAX_QUEUED_TURNS) return;
   state.turnQueue.push(dir);
 }
 
@@ -173,6 +175,7 @@ export function queueTurn(state, dir) {
 // fields cleared by the step are listed in state.cleared.
 export function step(state) {
   if (state.status !== 'running') return null;
+  state.burst = 0;
 
   const poisoned = state.poison > 0;
   if (poisoned) {
@@ -920,15 +923,27 @@ export function snapshot(state) {
 
 // Redo the last step turning `dir` instead of going straight. `snap` is the state
 // from just before that step, `lastEvent` what the step returned. Returns the new
-// step's event, or null if a late turn isn't allowed here.
+// step's event, or null if a late turn isn't allowed here. A straight move that
+// crashed can be redone too (the crash is held back for the late window).
 export function lateTurn(state, snap, lastEvent, dir) {
-  if (!snap || (lastEvent !== 'move' && lastEvent !== 'push') || state.status !== 'running') return null;
+  if (!snap) return null;
+  const crashed = lastEvent === 'die' && state.status === 'over';
+  if (!crashed && ((lastEvent !== 'move' && lastEvent !== 'push') || state.status !== 'running')) return null;
   if (snap.turnQueue.length) return null; // that move already used a queued turn
   if (snap.poison > 0) return null; // the poison chose that move
   if (!DIRECTIONS[dir] || dir === snap.dir || dir === OPPOSITE[snap.dir]) return null;
   Object.assign(state, snapshot(snap)); // copy so the snapshot stays reusable
+  state.blast = null;
   state.turnQueue = [dir];
-  return step(state);
+  const ev = step(state);
+  state.burst = 1;
+  return ev;
+}
+
+// Can this crash wait a moment for a late turn to save it? Only a straight move
+// the player chose (no queued turn used, not poison steering).
+export function holdsCrash(snap, ev) {
+  return ev === 'die' && snap.turnQueue.length === 0 && !(snap.poison > 0);
 }
 
 // Portal grace turn: right after the head comes out of a portal exit, a turn can

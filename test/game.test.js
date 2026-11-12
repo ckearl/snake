@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, queueTurn, step, placeFood, BOARD_SIZES, snapshot, lateTurn } from '../src/game.js';
+import { createGame, queueTurn, step, placeFood, BOARD_SIZES, snapshot, lateTurn, holdsCrash } from '../src/game.js';
 
 const at = (list, p) => list.some((s) => s.x === p.x && s.y === p.y);
 
@@ -189,4 +189,51 @@ test('late turn: the snapshot is not consumed (copy restored)', () => {
   lateTurn(g, snap, ev, 'up');
   g.snake[0].x = 99; // mutate live state
   assert.notEqual(snap.snake[0].x, 99);
+});
+
+// ---------- crash save and the two-turn burst ----------
+test('a late turn saves a straight move into the wall', () => {
+  const g = running({ cols: 9, rows: 10 });
+  g.foods = [{ x: 0, y: 9 }];
+  g.snake = [{ x: 8, y: 5 }, { x: 7, y: 5 }, { x: 6, y: 5 }];
+  const snap = snapshot(g);
+  const ev = step(g);
+  assert.equal(ev, 'die');
+  assert.equal(holdsCrash(snap, ev), true);
+  assert.equal(lateTurn(g, snap, ev, 'up'), 'move');
+  assert.equal(g.status, 'running');
+  assert.deepEqual(g.snake[0], { x: 8, y: 4 });
+  assert.equal(g.blast, null);
+});
+
+test('no crash hold after a queued turn or under poison', () => {
+  const g = running({ cols: 9, rows: 10 });
+  g.snake = [{ x: 7, y: 5 }, { x: 6, y: 5 }, { x: 5, y: 5 }];
+  queueTurn(g, 'up');
+  assert.equal(holdsCrash(snapshot(g), 'die'), false);
+  assert.equal(holdsCrash({ ...snapshot(running({ cols: 9, rows: 10 })), poison: 3 }, 'die'), false);
+  assert.equal(holdsCrash(snapshot(running({ cols: 9, rows: 10 })), 'move'), false);
+});
+
+test('late turn + two rapid presses = two turns in the burst, not three', () => {
+  const g = running({ cols: 17, rows: 15 });
+  g.foods = [{ x: 0, y: 0 }];
+  const snap = snapshot(g);
+  const ev = step(g);
+  assert.ok(lateTurn(g, snap, ev, 'up'));
+  queueTurn(g, 'right');
+  queueTurn(g, 'down');
+  assert.deepEqual(g.turnQueue, ['right']);
+  step(g);
+  queueTurn(g, 'up');
+  queueTurn(g, 'right');
+  assert.equal(g.turnQueue.length, 2, 'burst slot frees on the next step');
+});
+
+test('three presses in one tick give two turns', () => {
+  const g = running({ cols: 17, rows: 15 });
+  queueTurn(g, 'down');
+  queueTurn(g, 'left');
+  queueTurn(g, 'up');
+  assert.deepEqual(g.turnQueue, ['down', 'left']);
 });
