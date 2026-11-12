@@ -5,7 +5,7 @@ import {
   addBonusFruit, addBonusShield, addBonusKey, addBonusBox, addBonusPortal, addBonusPoison, addTwin, CHAT_TWIN_FRUITS,
 } from './game.js';
 import {
-  sizeCanvas, drawBoard, drawSnake, drawSnakePath, interpolateSnake, snakePoints, drawWall, drawWings, drawFruit, drawSprite, drawCrown, drawScene, setBoardColors, setSnakeSkin,
+  sizeCanvas, drawBoard, drawSnake, drawSnakePath, interpolateSnake, snakePoints, drawWall, drawWings, drawFruit, drawSprite, drawCrown, drawScene, setBoardColors, setSnakeSkin, crashingSnake,
   drawBox, drawTarget, drawKey, drawLock, drawShield, drawPoisonBubbles, isGrayFruit, drawMineField, drawFlag, PALETTE,
 } from './render.js';
 import { THEMES, SKINS, DEFAULT_THEME, DEFAULT_SKIN, shade, mix, boardAccent } from './themes.js';
@@ -1014,6 +1014,9 @@ function drawGame(t) {
   } else if (game.status === 'won' && endFx?.type === 'win') {
     drawSnake(ctx, game.snake, cell, { ...opts, eyes: 'happy' });
     drawFireworks(ctx, endFx.fireworks, t - endFx.t0, cell);
+  } else if (crashHold) {
+    // Waiting to see if a late turn saves it: keep gliding, no visible pause.
+    drawSnakePath(ctx, crashingSnake(game.snake, game.dir, (t - lastStepAt) / tickMs()), cell, opts);
   } else if (alpha < 1) {
     drawSnakePath(ctx, interpolateSnake(game.snake, prevSnake, alpha, game.jumps), cell, opts);
   } else {
@@ -1087,7 +1090,9 @@ function drawBoxes(ctx, t, alpha) {
 // eyes go dizzy and a few stars circle overhead.
 function drawBonk(ctx, ms, opts) {
   const [dx, dy] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[game.dir];
-  const bump = ms < BONK_MS ? Math.sin((Math.PI * ms) / BONK_MS) * 0.2 : 0;
+  // (After a held crash the head starts where it had glided to and eases back.)
+  const settle = Math.max(0, 1 - ms / (BONK_MS * 0.5));
+  const bump = Math.max(ms < BONK_MS ? Math.sin((Math.PI * ms) / BONK_MS) * 0.2 : 0, (endFx?.push ?? 0) * settle);
   const pts = snakePoints(game.snake, game.jumps);
   const head = { x: pts[0].x + dx * bump, y: pts[0].y + dy * bump };
   drawSnakePath(ctx, [head, ...pts], cell, { ...opts, eyes: ms > BONK_MS * 0.6 ? 'dizzy' : 'closed' });
@@ -1173,7 +1178,10 @@ function doStep() {
 // The late window passed with no saving turn: the crash stands.
 function endHeldCrash() {
   crashHold = null;
+  // How far the head had glided on: the bonk eases back from there.
+  const push = Math.min(0.5, Math.max(0, (performance.now() - lastStepAt) / tickMs()));
   afterStep('die', lastSnap ? lastSnap.foods : game.foods, lastSnap ? lastSnap.walls.length : game.walls.length);
+  if (endFx?.type === 'lose') endFx.push = push;
 }
 
 // Leaving or restarting during a held crash: it counts, but quietly.

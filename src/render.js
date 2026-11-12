@@ -446,6 +446,16 @@ export function interpolateSnake(S, P, alpha, jumps = []) {
   return pts;
 }
 
+// A crash waiting out the late window (a late turn could still save it): the
+// snake keeps gliding on toward the square it's crashing into, so the wait
+// never shows as a pause. At most half a square in.
+const STEP = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
+export function crashingSnake(snake, dir, alpha) {
+  const d = STEP[dir];
+  const next = { x: snake[0].x + d.x, y: snake[0].y + d.y };
+  return interpolateSnake([next, ...snake.slice(0, -1)], snake, Math.min(Math.max(alpha, 0), 0.5));
+}
+
 // Sub-polyline between distances d0 and d1 measured from the head.
 function subPath(pts, d0, d1) {
   const out = [];

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { interpolateSnake } from '../src/render.js';
+import { interpolateSnake, crashingSnake } from '../src/render.js';
 import { createGame, step } from '../src/game.js';
 
 const len = (pts) => pts.slice(1).reduce((L, p, i) => L + Math.abs(p.x - pts[i].x) + Math.abs(p.y - pts[i].y), 0);
@@ -60,4 +60,14 @@ test('portal: the head keeps moving through the teleport tick (no pause)', () =>
   // The next tick starts the head at the exit fruit and keeps going.
   step(g);
   assert.deepEqual(interpolateSnake(g.snake, S, 0, g.jumps)[0], { x: 2.5, y: 2.5 });
+});
+
+test('a held crash keeps gliding: head heads on into the crash square, length kept', () => {
+  const snake = [{ x: 5, y: 3 }, { x: 4, y: 3 }, { x: 3, y: 3 }];
+  const still = crashingSnake(snake, 'right', 0);
+  assert.deepEqual(still[0], { x: 5.5, y: 3.5 });
+  const pts = crashingSnake(snake, 'right', 0.3);
+  assert.ok(Math.abs(pts[0].x - 5.8) < 1e-9 && pts[0].y === 3.5, 'head moved on 0.3 of a square');
+  assert.ok(Math.abs(len(pts) - (snake.length - 1)) < 1e-9, 'length kept');
+  assert.deepEqual(crashingSnake(snake, 'right', 2)[0], crashingSnake(snake, 'right', 0.5)[0], 'never more than half a square');
 });
