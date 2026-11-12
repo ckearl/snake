@@ -427,7 +427,8 @@ svg .fill { fill: currentColor; stroke: none; }
 }
 .cmd-head { font-size: 12px; opacity: 0.6; padding: 0 4px 6px; text-transform: uppercase; letter-spacing: 0.06em; }
 .cmd-head span:last-child { text-align: right; }
-.cmd-rows { display: flex; flex-direction: column; gap: 6px; }
+.cmd-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+.cmd-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .cmd-row { padding: 6px 4px; border-radius: 8px; background: rgba(255, 255, 255, 0.05); }
 .cmd-row.off .cmd-name { opacity: 0.45; }
 .cmd-name b { font-size: 16px; font-weight: 650; }
@@ -440,7 +441,7 @@ svg .fill { fill: currentColor; stroke: none; }
   text-transform: uppercase;
   opacity: 0.55;
 }
-.cmd-group:first-child { margin-top: 0; }
+.cmd-head + .cmd-group { margin-top: 0; }
 .per-minute {
   display: flex;
   flex-wrap: wrap;
@@ -635,3 +636,15 @@ svg .fill { fill: currentColor; stroke: none; }
 .pb-msg { min-height: 0; margin: 6px 2px 0; font-size: 13px; opacity: 0.85; }
 .pb-msg:empty { display: none; }
 .pb-msg.error { color: #ffb4a8; opacity: 1; }
+
+/* ---------- Stream panel: wide, two columns ---------- */
+#stream .panel.wide { width: min(900px, 100%); }
+.stream-top { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; margin-bottom: 14px; }
+.stream-card .stream-top section + section { margin-top: 0; }
+#stream .cmd-col { gap: 5px; }
+#stream .cmd-row { padding: 3px 4px; }
+#stream .cmd-row input[type="number"] { padding-top: 3px; padding-bottom: 3px; }
+#stream .cmd-col .mini-btn.subtle { align-self: flex-start; margin-top: 12px; }
+@media (max-width: 760px) {
+  .stream-top, .cmd-rows { grid-template-columns: 1fr; }
+}

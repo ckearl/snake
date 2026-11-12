@@ -130,26 +130,31 @@
           <h2>Stream</h2>
           <div id="stream-presets"></div>
 
-          <section>
-            <h3>Twitch chat</h3>
-            <form id="channel-form" class="channel-row" autocomplete="off">
-              <input id="channel-input" type="text" placeholder="channel name" spellcheck="false" aria-label="Twitch channel" />
-              <button id="channel-connect" class="mini-btn" type="submit">Connect</button>
-            </form>
-            <p id="channel-status" class="status-line"></p>
-          </section>
+          <div class="stream-top">
+            <section>
+              <h3>Twitch chat</h3>
+              <form id="channel-form" class="channel-row" autocomplete="off">
+                <input id="channel-input" type="text" placeholder="channel name" spellcheck="false" aria-label="Twitch channel" />
+                <button id="channel-connect" class="mini-btn" type="submit">Connect</button>
+              </form>
+              <p id="channel-status" class="status-line"></p>
+            </section>
+
+            <section>
+              <h3>All of chat</h3>
+              <label class="per-minute">
+                <span>At most</span>
+                <input id="cmd-limit-count" type="number" min="0" max="60" step="1" aria-label="How many chat commands, all of chat together (0 = no limit)" />
+                <span>every</span>
+                <input id="cmd-limit-minutes" type="number" min="0.5" max="60" step="0.5" aria-label="Minutes" />
+                <span id="cmd-limit-unit">minute</span>
+                <small class="hint">Shared by all commands, on top of their own cooldowns. 0 = no limit.</small>
+              </label>
+            </section>
+          </div>
 
           <section>
             <h3>Chat commands</h3>
-            <label class="per-minute">
-              <span>All of chat: at most</span>
-              <input id="cmd-limit-count" type="number" min="0" max="60" step="1" aria-label="How many chat commands, all of chat together (0 = no limit)" />
-              <span>every</span>
-              <input id="cmd-limit-minutes" type="number" min="0.5" max="60" step="0.5" aria-label="Minutes" />
-              <span id="cmd-limit-unit">minute</span>
-              <small class="hint">Shared by all commands, on top of their own cooldowns. 0 = no limit.</small>
-            </label>
-            <div class="cmd-head"><span>On</span><span>Command</span><span>Cooldown</span></div>
             <div id="cmd-rows" class="cmd-rows"></div>
             <button id="cmd-reset" class="mini-btn subtle" type="button">Reset to defaults</button>
           </section>

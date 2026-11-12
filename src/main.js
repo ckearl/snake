@@ -1839,11 +1839,24 @@ function syncStreamPanel() {
   $('channel-input').value = store.get('snake.channel', '');
   syncChannelStatus();
   syncChatLimit();
-  const rows = $('cmd-rows');
-  rows.replaceChildren();
+  // Two columns: the first group on the left, the rest on the right.
+  const col = () => {
+    const c = document.createElement('div');
+    c.className = 'cmd-col';
+    const head = document.createElement('div');
+    head.className = 'cmd-head';
+    for (const t of ['On', 'Command', 'Cooldown']) head.append(Object.assign(document.createElement('span'), { textContent: t }));
+    c.append(head);
+    return c;
+  };
+  const cols = [col(), col()];
+  const reset = $('cmd-reset'); // grabbed before its old column is swapped out
+  $('cmd-rows').replaceChildren(...cols);
+  let rows = cols[0];
   let group = null;
   for (const [name, def] of Object.entries(COMMANDS)) {
     if (def.group !== group) {
+      if (group !== null) rows = cols[1];
       group = def.group;
       const h = document.createElement('div');
       h.className = 'cmd-group';
@@ -1902,6 +1915,7 @@ function syncStreamPanel() {
     row.append(sw, label, cd);
     rows.append(row);
   }
+  cols[0].append(reset); // fills the shorter left column
 }
 
 // Clicking the dimmed backdrop around Settings or Stream closes it. Only a
