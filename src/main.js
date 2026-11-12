@@ -1,6 +1,6 @@
 import {
   BOARD_SIZES, FRUIT_COUNTS, SPEEDS, GAME_MODES, BASE_TICK_MS, MINE_LIMIT,
-  createGame, queueTurn, step, hasMode, modeKey, BLEND_MODES, redirectExit, updateFlyers, snapshot, lateTurn,
+  createGame, queueTurn, step, hasMode, modeKey, BLEND_MODES, redirectExit, updateFlyers, snapshot, lateTurn, holdsCrash,
   spawnWall, addBonusFlyer, resizeBoard, spawnMine,
   addBonusFruit, addBonusShield, addBonusKey, addBonusBox, addBonusPortal, addBonusPoison, addTwin, CHAT_TWIN_FRUITS,
 } from './game.js';
@@ -10,6 +10,7 @@ import {
 } from './render.js';
 import { THEMES, SKINS, DEFAULT_THEME, DEFAULT_SKIN, shade, mix, boardAccent } from './themes.js';
 import { FRUITS, DEFAULT_FRUIT, BASKET } from './fruits.js';
+import { isLatePress, lateWindowMs, cleanOffset, DEFAULT_TURN_OFFSET_MS } from './turning.js';
 import {
   BUNNY, TURTLE, WALL_ICON, PORTAL_ICON, MAGNET_ICON, BOX, MINES_ICON, BLENDER_ICON, THEME_SPRITES,
 } from './critters.js';
@@ -30,9 +31,6 @@ const BONK_MS = 220;
 // Space / Enter right after a game ends starts the next one. Ignored for this
 // long so a key already on its way down (e.g. Space to pause) doesn't count.
 const RESTART_GUARD_MS = 150;
-// Hopeful turning: a turn pressed within this fraction of a square after the head
-// passes a square's centre still turns at that square.
-const LATE_TURN_WINDOW = 0.1;
 // Eating mouth: how long (in ticks) the mouth takes to open and close.
 const MOUTH_TICKS = 1.4;
 const SCENE_W = 340;
@@ -69,6 +67,18 @@ const store = {
   get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
 };
+
+// How late this player presses (ms), set by calibration.
+let turnOffsetMs = cleanOffset(store.get('snake.turnOffsetMs', DEFAULT_TURN_OFFSET_MS));
+function setTurnOffset(ms) {
+  turnOffsetMs = cleanOffset(ms);
+  store.set('snake.turnOffsetMs', String(turnOffsetMs));
+  syncTurnOffset();
+}
+function syncTurnOffset() {
+  const out = document.getElementById('turn-offset');
+  if (out) out.textContent = `${turnOffsetMs > 0 ? '+' : ''}${turnOffsetMs}ms`;
+}
 
 let sizeKey = BOARD_SIZES[store.get('snake.size')] ? store.get('snake.size') : 'medium';
 // High scores are kept per board size and game mode.
@@ -109,6 +119,10 @@ let sceneCtx = null;
 let sceneFruit = DEFAULT_FRUIT; // fruit in the menu picture (varies when mixed)
 let acc = 0;
 let lastTime = 0;
+// Turn timing (see turning.js): when the latest step logically happened, and a
+// crash waiting out the late window in case a late turn saves it.
+let lastStepAt = -Infinity;
+let crashHold = null; // { until } (performance.now clock)
 const wallBorn = new Map(); // "x,y" -> time the wall appeared (for pop-in)
 const pairKinds = new Map(); // portal pair id -> fruit kind (distinct per pair on the board)
 const foodBorn = new Map(); // "x,y" -> time the fruit appeared (for pop-in)
@@ -146,6 +160,7 @@ function newGame() {
   prevSnake = null;
   lastSnap = null;
   lastEv = null;
+  crashHold = null;
   mouthT0 = -1e9;
   eaten = [];
   portalFruits = null;
@@ -191,6 +206,7 @@ function play() {
 }
 
 function toMenu() {
+  settleCrash();
   if (game && game.status !== 'ready' && game.status !== 'over' && game.status !== 'won') {
     recordScore();
     game.status = 'over';
@@ -1135,7 +1151,26 @@ function doStep() {
   lastSnap = snapshot(game);
   const ev = step(game);
   lastEv = ev;
+  if (holdsCrash(lastSnap, ev)) {
+    // Not over yet: a turn pressed a touch late can still save it.
+    crashHold = { until: lastStepAt + lateWindowMs(turnOffsetMs, tickMs()) };
+    return;
+  }
   afterStep(ev, lastSnap.foods, lastSnap.walls.length);
+}
+
+// The late window passed with no saving turn: the crash stands.
+function endHeldCrash() {
+  crashHold = null;
+  afterStep('die', lastSnap ? lastSnap.foods : game.foods, lastSnap ? lastSnap.walls.length : game.walls.length);
+}
+
+// Leaving or restarting during a held crash: it counts, but quietly.
+function settleCrash() {
+  if (!crashHold) return;
+  crashHold = null;
+  recordScore();
+  updateScore();
 }
 
 // Hopeful turn: rewind the last (straight) move and redo it with this turn.
@@ -1143,6 +1178,7 @@ function tryLateTurn(dir) {
   const ev = lateTurn(game, lastSnap, lastEv, dir);
   if (ev === null) return false;
   lastEv = 'late'; // only once per move
+  crashHold = null;
   afterStep(ev, lastSnap.foods, lastSnap.walls.length);
   return true;
 }
@@ -1279,10 +1315,13 @@ function frame(t) {
     const tick = tickMs();
     while (acc >= tick && game.status === 'running') {
       acc -= tick;
+      lastStepAt = t - acc;
       doStep();
     }
     if (game.status === 'running' && game.foods.some((f) => f.fly)) flyFruits(dt / 1000, t);
   }
+
+  if (crashHold && t >= crashHold.until) endHeldCrash();
 
   drawGame(t);
   if (screen === 'menu') drawMenuScene(t);
@@ -1311,6 +1350,7 @@ function onGameEnd(ev) {
 
 // Straight into the next round from the end of the last one, skipping the menu.
 function restart() {
+  settleCrash();
   // A game given up part way still counts toward the high score.
   if (game.status === 'running' || game.status === 'paused') recordScore();
   if (roundPlayed) clearChatOverrides(); // as the menu would have
@@ -1337,6 +1377,7 @@ function pause() {
 // Unpausing keeps the in-between-tiles progress so there's no visual jump.
 function resume() {
   game.status = 'running';
+  lastStepAt = -Infinity; // a press now can't rewind a move from before the pause
   setHint(null);
 }
 
@@ -1344,6 +1385,7 @@ function resume() {
 function start() {
   game.status = 'running';
   acc = 0;
+  lastStepAt = performance.now();
   setHint(null);
   doStep();
 }
@@ -1381,7 +1423,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 
-  if (game.status === 'over' || game.status === 'won') {
+  if ((game.status === 'over' && !crashHold) || game.status === 'won') {
     const go = e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter';
     if (go && !e.repeat && endFx && performance.now() - endFx.t0 > RESTART_GUARD_MS) {
       e.preventDefault();
@@ -1399,10 +1441,16 @@ window.addEventListener('keydown', (e) => {
       queueTurn(game, dir);
       sfx.start();
       start();
+    } else if (crashHold) {
+      // Crashed a moment ago: a late enough turn takes that move back. Keep the
+      // rhythm, as if the turn had been in time.
+      if (isLatePress(e.timeStamp, lastStepAt, turnOffsetMs, tickMs()) && tryLateTurn(dir) && game.status === 'running') {
+        acc = Math.min(tickMs(), Math.max(0, performance.now() - lastStepAt));
+      }
     } else if (game.status === 'running') {
       const progress = acc / tickMs();
       // Pressed just after the head passed the square's centre? Turn there anyway.
-      if (progress < LATE_TURN_WINDOW && tryLateTurn(dir)) return;
+      if (isLatePress(e.timeStamp, lastStepAt, turnOffsetMs, tickMs()) && tryLateTurn(dir)) return;
       // Just popped out of a portal? Early in that move, a turn re-aims it.
       if (game.leftExit && progress < 0.5 && redirectExit(game, dir)) return;
       queueTurn(game, dir);
