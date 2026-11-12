@@ -11,6 +11,8 @@ import {
 import { THEMES, SKINS, DEFAULT_THEME, DEFAULT_SKIN, shade, mix, boardAccent } from './themes.js';
 import { FRUITS, DEFAULT_FRUIT, BASKET } from './fruits.js';
 import { createCalibration } from './calibrate.js';
+import { mountPresetBar } from './presetbar.js';
+import { cleanGameSettings, cleanStreamSettings } from './presets.js';
 import { isLatePress, lateWindowMs, cleanOffset, DEFAULT_TURN_OFFSET_MS } from './turning.js';
 import {
   BUNNY, TURTLE, WALL_ICON, PORTAL_ICON, MAGNET_ICON, BOX, MINES_ICON, BLENDER_ICON, THEME_SPRITES,
@@ -69,6 +71,10 @@ const store = {
   get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
 };
+
+// Preset bars (settings screen, stream panel); refreshed whenever a setting changes.
+const presetBars = [];
+const refreshPresets = () => { for (const b of presetBars) b.refresh(); };
 
 // How late this player presses (ms), set by calibration.
 let turnOffsetMs = cleanOffset(store.get('snake.turnOffsetMs', DEFAULT_TURN_OFFSET_MS));
@@ -773,6 +779,7 @@ function choose(s, id, { scroll = true } = {}) {
     }
   }
   syncSetting(s, scroll ? 'smooth' : null);
+  refreshPresets();
 }
 
 function syncSetting(s, behavior) {
@@ -1397,7 +1404,8 @@ function start() {
 // ---------- input ----------
 window.addEventListener('keydown', (e) => {
   // Typing in the stream panel's fields shouldn't trigger anything.
-  const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+  const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement
+    || e.target instanceof HTMLSelectElement;
   if (screen === 'stream') {
     if (e.code === 'Escape') closeStream();
     return;
@@ -1744,6 +1752,7 @@ function setChatLimit(limit) {
   store.set('snake.chatLimitMinutes', String(chatLimit.minutes));
   router.setLimit(chatLimit);
   syncChatLimit();
+  refreshPresets();
 }
 function syncChatLimit() {
   $('cmd-limit-count').value = String(chatLimit.count);
@@ -1753,6 +1762,7 @@ function syncChatLimit() {
 function saveCommandConfig() {
   store.set('snake.commands', JSON.stringify(commandConfig));
   router.setConfig(commandConfig);
+  refreshPresets();
 }
 // C turns chat's commands off and on (the connection stays up). Remembered.
 let chatPaused = store.get('snake.chatPaused', '0') === '1';
@@ -2020,6 +2030,51 @@ for (const k of ROLLABLE) resolve(k);
 applyTheme();
 applySkin();
 buildSettings();
+
+// ---------- presets ----------
+const GAME_DEFAULTS = {
+  fruit: DEFAULT_FRUIT, mode: 'classic', count: 'one', speed: 'normal', size: 'medium', skin: DEFAULT_SKIN, theme: DEFAULT_THEME,
+};
+const cleanGame = (raw) => cleanGameSettings(raw, {
+  options: OPTIONS, blendModes: BLEND_MODES, blendId: BLEND, defaults: GAME_DEFAULTS,
+});
+function getGameSettings() {
+  const out = {};
+  for (const s of SETTINGS) out[s.key] = prefs[s.key];
+  return { ...out, blend: [...blend].sort() };
+}
+// Everything at once, as if each row had been changed by hand. Chat's
+// temporary changes go, so the preset is what you see.
+function applyGameSettings(g) {
+  for (const s of SETTINGS) {
+    prefs[s.key] = g[s.key];
+    store.set(`snake.${s.key}`, g[s.key]);
+  }
+  blend = [...g.blend];
+  store.set('snake.blend', blend.join('+'));
+  sizeKey = g.size;
+  lastScore = 0;
+  clearChatOverrides();
+  rollRound();
+  paintFruitIcons();
+  pickSceneFruit();
+  newGame();
+  for (const s of SETTINGS) syncSetting(s, 'instant');
+}
+presetBars.push(mountPresetBar($('game-presets'), {
+  kind: 'game', storageKey: 'snake.presets.game', store, clean: cleanGame,
+  getSettings: getGameSettings, applySettings: applyGameSettings,
+}));
+presetBars.push(mountPresetBar($('stream-presets'), {
+  kind: 'stream', storageKey: 'snake.presets.stream', store, clean: cleanStreamSettings,
+  getSettings: () => JSON.parse(JSON.stringify({ commands: commandConfig, limit: chatLimit })),
+  applySettings(st) {
+    commandConfig = st.commands;
+    saveCommandConfig();
+    setChatLimit(st.limit);
+    syncStreamPanel();
+  },
+}));
 buildBlender();
 syncBlendTile();
 initIcons();
