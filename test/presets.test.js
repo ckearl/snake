@@ -92,3 +92,10 @@ test('loadPresets tolerates garbage', () => {
   assert.deepEqual(loadPresets(null), []);
   assert.deepEqual(loadPresets('[{"name":"A","settings":{}},{"bad":1},{"name":"","settings":{}}]'), [{ name: 'A', settings: {} }]);
 });
+
+test('stream presets skip the old !fruit → !fruittype migration and old-default bumps', () => {
+  const s = cleanStreamSettings({ commands: { fruit: { enabled: false }, shield: { enabled: true, cooldown: 3000 } } });
+  assert.equal(s.commands.fruit.enabled, false);
+  assert.equal(s.commands.fruittype.enabled, true);
+  assert.equal(s.commands.shield.cooldown, 3000);
+});

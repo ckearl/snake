@@ -32,6 +32,14 @@ export function isLatePress(pressAt, lastStepAt, offsetMs, tickMs) {
   return pressAt - lastStepAt < lateWindowMs(offsetMs, tickMs);
 }
 
+// A held crash ends by frame time, but presses are judged by when the key went
+// down. Wait one more frame so a press inside the window that's still queued
+// behind the frame gets its turn.
+export const HOLD_GRACE_MS = 20;
+export function holdExpired(now, until) {
+  return now >= until + HOLD_GRACE_MS;
+}
+
 // Calibration: when each block reaches the snake (ms after `startAt`).
 export function calibrationArrivals(startAt, tickMs, count = 8) {
   return Array.from({ length: count }, (_, i) => startAt + 1500 + i * 4 * tickMs);

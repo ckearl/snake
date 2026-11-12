@@ -13,7 +13,7 @@ import { FRUITS, DEFAULT_FRUIT, BASKET } from './fruits.js';
 import { createCalibration } from './calibrate.js';
 import { mountPresetBar } from './presetbar.js';
 import { cleanGameSettings, cleanStreamSettings } from './presets.js';
-import { isLatePress, lateWindowMs, cleanOffset, DEFAULT_TURN_OFFSET_MS } from './turning.js';
+import { isLatePress, lateWindowMs, holdExpired, cleanOffset, DEFAULT_TURN_OFFSET_MS } from './turning.js';
 import {
   BUNNY, TURTLE, WALL_ICON, PORTAL_ICON, MAGNET_ICON, BOX, MINES_ICON, BLENDER_ICON, THEME_SPRITES,
 } from './critters.js';
@@ -1332,7 +1332,7 @@ function frame(t) {
     if (game.status === 'running' && game.foods.some((f) => f.fly)) flyFruits(dt / 1000, t);
   }
 
-  if (crashHold && t >= crashHold.until) endHeldCrash();
+  if (crashHold && holdExpired(t, crashHold.until)) endHeldCrash();
 
   drawGame(t);
   if (screen === 'menu') drawMenuScene(t);
@@ -2066,8 +2066,9 @@ function applyGameSettings(g) {
   }
   blend = [...g.blend];
   store.set('snake.blend', blend.join('+'));
+  syncBlendTile();
+  if (sizeKey !== g.size) lastScore = 0;
   sizeKey = g.size;
-  lastScore = 0;
   clearChatOverrides();
   rollRound();
   paintFruitIcons();

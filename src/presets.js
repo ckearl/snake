@@ -83,7 +83,7 @@ export function parsePresetJson(text, kind, clean) {
 // Every chat command's switch and cooldown, and the all-of-chat limit.
 export function cleanStreamSettings(raw) {
   return {
-    commands: loadCommandConfig(isObj(raw?.commands) ? raw.commands : {}),
+    commands: loadCommandConfig(isObj(raw?.commands) ? raw.commands : {}, { legacy: false }),
     limit: cleanLimit(isObj(raw?.limit) ? raw.limit : {}),
   };
 }

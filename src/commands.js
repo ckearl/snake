@@ -59,18 +59,19 @@ const OLD_DEFAULTS = {
 // Merges whatever was saved over the defaults, ignoring anything invalid, so new
 // commands show up enabled and old saves never break things.
 export const MAX_COOLDOWN = 10 * 60 * 1000;
-export function loadCommandConfig(saved = {}) {
+// `legacy: false` skips both migrations (for presets, which postdate them).
+export function loadCommandConfig(saved = {}, { legacy: migrate = true } = {}) {
   const config = {};
   // !fruit used to change the board's fruit; that's !fruittype now, so a saved
   // !fruit setting from before belongs to !fruittype.
-  const legacy = saved && !Object.hasOwn(saved, 'fruittype') && Object.hasOwn(saved, 'fruit');
+  const legacy = migrate && saved && !Object.hasOwn(saved, 'fruittype') && Object.hasOwn(saved, 'fruit');
   for (const [name, def] of Object.entries(COMMANDS)) {
     let from = name;
     if (legacy && name === 'fruittype') from = 'fruit';
     else if (legacy && name === 'fruit') from = null;
     const s = (from && saved && Object.hasOwn(saved, from) ? saved[from] : null) ?? {};
     let cd = Number(s.cooldown);
-    if (cd === OLD_DEFAULTS[from]) cd = NaN; // never changed: take the new default
+    if (migrate && cd === OLD_DEFAULTS[from]) cd = NaN; // never changed: take the new default
     config[name] = {
       enabled: typeof s.enabled === 'boolean' ? s.enabled : true,
       cooldown: Number.isFinite(cd) ? Math.min(MAX_COOLDOWN, Math.max(0, cd)) : def.cooldown,
