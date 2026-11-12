@@ -68,6 +68,10 @@
       <div class="panel wide">
         <div class="card settings-card">
           <div id="settings-rows"></div>
+          <div class="turn-timing">
+            <span>Turn timing <b id="turn-offset"></b></span>
+            <button id="btn-calibrate" class="mini-btn" type="button">Calibrate</button>
+          </div>
         </div>
         <div class="settings-actions">
           <button id="btn-shuffle" class="btn icon-only shuffle" aria-label="Shuffle all settings" title="Shuffle">
@@ -80,6 +84,27 @@
             <svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5" /></svg>
           </button>
         </div>
+      </div>
+    </div>
+
+    <!-- Calibration: press as blocks reach the snake; sets how late a turn can be -->
+    <div id="calibrate" class="overlay" hidden>
+      <div class="panel wide">
+        <div class="card stream-card calibrate-card">
+          <h2>Turn timing</h2>
+          <p class="cal-hint">Press any key as each block reaches the snake's head.</p>
+          <canvas id="cal-canvas" aria-label="Calibration lane"></canvas>
+          <p id="cal-hits" class="cal-hits" aria-live="polite"></p>
+          <p id="cal-result" class="cal-result" aria-live="polite"></p>
+          <div class="cal-actions">
+            <button id="cal-save" class="mini-btn" type="button" disabled>Save</button>
+            <button id="cal-retry" class="mini-btn" type="button">Try again</button>
+            <button id="cal-reset" class="mini-btn" type="button">Reset to 0</button>
+          </div>
+        </div>
+        <button id="cal-done" class="btn icon-only" aria-label="Close">
+          <svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5" /></svg>
+        </button>
       </div>
     </div>
 

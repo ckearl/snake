@@ -533,3 +533,23 @@ svg .fill { fill: currentColor; stroke: none; }
 @media (max-width: 420px) {
   .blend-grid { grid-template-columns: repeat(4, 1fr); }
 }
+
+/* ---------- Turn timing (settings footer + calibration) ---------- */
+.turn-timing {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 6px 16px 4px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 15px;
+}
+.turn-timing b { color: var(--accent); margin-left: 6px; }
+.calibrate-card { text-align: center; }
+.calibrate-card canvas { display: block; margin: 10px auto; border-radius: 6px; max-width: 100%; cursor: pointer; }
+.cal-hint { margin: 0; opacity: 0.8; }
+.cal-hits { min-height: 1.4em; margin: 4px 0; font-variant-numeric: tabular-nums; opacity: 0.85; }
+.cal-result { min-height: 1.4em; margin: 4px 0 10px; font-size: 18px; font-weight: 600; }
+.cal-actions { display: flex; gap: 8px; justify-content: center; }
+.cal-actions .mini-btn:disabled { opacity: 0.45; cursor: default; }

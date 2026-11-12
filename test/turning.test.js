@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  lateWindowMs, isLatePress, cleanOffset, matchHits, calibrationResult, DEFAULT_TURN_OFFSET_MS,
+  lateWindowMs, isLatePress, cleanOffset, matchHits, calibrationResult, calibrationArrivals, DEFAULT_TURN_OFFSET_MS,
 } from '../src/turning.js';
 
 test('late window: base + offset, never negative, capped below one move', () => {
@@ -31,4 +31,8 @@ test('calibrationResult is the median and needs 4 hits', () => {
   assert.equal(calibrationResult([30, 40, 500, 35, 45]), 40);
   assert.equal(calibrationResult([10, 20, 30, 40]), 20);
   assert.equal(calibrationResult([10, 20, 30]), null);
+});
+
+test('calibration blocks arrive 1.5s in, then every 4 moves', () => {
+  assert.deepEqual(calibrationArrivals(0, 135, 3), [1500, 2040, 2580]);
 });

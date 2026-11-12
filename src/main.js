@@ -10,6 +10,7 @@ import {
 } from './render.js';
 import { THEMES, SKINS, DEFAULT_THEME, DEFAULT_SKIN, shade, mix, boardAccent } from './themes.js';
 import { FRUITS, DEFAULT_FRUIT, BASKET } from './fruits.js';
+import { createCalibration } from './calibrate.js';
 import { isLatePress, lateWindowMs, cleanOffset, DEFAULT_TURN_OFFSET_MS } from './turning.js';
 import {
   BUNNY, TURTLE, WALL_ICON, PORTAL_ICON, MAGNET_ICON, BOX, MINES_ICON, BLENDER_ICON, THEME_SPRITES,
@@ -60,6 +61,7 @@ const el = {
   mute: $('btn-mute'),
   timer: $('timer'),
   blender: $('blender'),
+  calibrate: $('calibrate'),
 };
 
 // ---------- persistence ----------
@@ -180,6 +182,7 @@ function showScreen(name) {
   el.settings.hidden = name !== 'settings';
   if (name !== 'settings') el.blender.hidden = true;
   el.stream.hidden = name !== 'stream';
+  el.calibrate.hidden = name !== 'calibrate';
   if (name === 'menu') {
     if (roundPlayed) clearChatOverrides();
     pickSceneFruit();
@@ -188,6 +191,7 @@ function showScreen(name) {
     setHint(null);
     $('btn-play').focus();
   } else if (name === 'settings') {
+    syncTurnOffset();
     for (const s of SETTINGS) syncSetting(s, 'instant');
     SETTINGS[0].track.focus({ preventScroll: true });
   } else if (name === 'stream') {
@@ -1398,6 +1402,14 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'Escape') closeStream();
     return;
   }
+  if (screen === 'calibrate') {
+    if (e.code === 'Escape') closeCalibration();
+    else if (!e.repeat && !e.metaKey && !e.ctrlKey && !typing && e.code !== 'Tab' && e.code !== 'Enter') {
+      e.preventDefault();
+      calibration.press(e.timeStamp);
+    }
+    return;
+  }
   if (typing) return;
   // Global hotkeys (any screen). Skip when a modifier is held so Cmd+F etc. still work.
   if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat) {
@@ -1900,6 +1912,56 @@ closeOnBackdrop(el.stream, closeStream);
 
 $('btn-chat').addEventListener('click', openStream);
 $('btn-stream').addEventListener('click', openStream);
+
+// ---------- calibration ----------
+let calResult = null;
+const fmtMs = (ms) => `${ms > 0 ? '+' : ''}${ms}ms`;
+const calibration = createCalibration({
+  canvas: $('cal-canvas'),
+  tickMs: () => tickMs(),
+  onHit(ms) {
+    const hits = $('cal-hits');
+    hits.textContent = `${hits.textContent}  ${fmtMs(ms)}`.trim();
+  },
+  onDone(result) {
+    calResult = result;
+    $('cal-save').disabled = result === null;
+    $('cal-result').textContent = result === null ? 'Not enough hits, try again'
+      : result > 0 ? `You press ${result}ms late`
+        : result < 0 ? `You press ${-result}ms early` : 'Right on time';
+  },
+});
+function runCalibration() {
+  calResult = null;
+  $('cal-save').disabled = true;
+  $('cal-hits').textContent = '';
+  $('cal-result').textContent = '';
+  calibration.start();
+}
+function openCalibration() {
+  showScreen('calibrate');
+  document.activeElement?.blur();
+  runCalibration();
+}
+function closeCalibration() {
+  calibration.stop();
+  showScreen('settings');
+}
+$('btn-calibrate').addEventListener('click', openCalibration);
+$('cal-canvas').addEventListener('pointerdown', (e) => calibration.press(e.timeStamp));
+$('cal-retry').addEventListener('click', (e) => { e.currentTarget.blur(); runCalibration(); });
+$('cal-save').addEventListener('click', () => {
+  if (calResult === null) return;
+  setTurnOffset(calResult);
+  closeCalibration();
+});
+$('cal-reset').addEventListener('click', () => {
+  calibration.stop();
+  setTurnOffset(0);
+  $('cal-result').textContent = 'Turn timing set to 0ms';
+  $('cal-save').disabled = true;
+});
+$('cal-done').addEventListener('click', closeCalibration);
 $('stream-done').addEventListener('click', closeStream);
 
 $('channel-form').addEventListener('submit', (e) => {
