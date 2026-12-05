@@ -120,4 +120,4 @@ Open `http://localhost:8080/?debug` to get `window.snakeDebug` in devtools:
 `snakeDebug.game` (live state), `snakeDebug.win()`, `snakeDebug.lose()`, `snakeDebug.chat(user, text)`, `snakeDebug.progress`.
 
 ## Credits
-- Font: [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans) by the Pixelify Sans Project Authors, bundled in `fonts/` under the SIL Open Font License 1.1 (`fonts/OFL.txt`).
+- Font: [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans) by the Pixelify Sans Project Authors, bundled in `fonts/` under the SIL Open Font License 1.1 (`fonts/OFL.txt`). Modified here: the 2 has a flat, square-cornered base (at both weights) so it can't be read as an 8.
