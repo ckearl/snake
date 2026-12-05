@@ -316,6 +316,38 @@ test('a fruit chat picks rides along: on the drop, and on what a chat lock or bo
   assert.equal(b.foods.find((f) => f.boxed).pick, 'kiwi');
 });
 
+test('who in chat dropped it rides along too: on every drop, and on what a chat lock or box lets out', async () => {
+  const game = await import('../src/game.js');
+  const g = running({ mode: 'classic' });
+  assert.equal(game.addBonusFruit(g, null, 'Ann').by, 'Ann');
+  assert.equal(game.addBonusFlyer(g, null, 'Bo').by, 'Bo');
+  assert.equal(game.addBonusShield(g, null, 'Cy').by, 'Cy');
+  assert.ok(game.addBonusPortal(g, null, 'Di').every((f) => f.by === 'Di'));
+  assert.ok(game.addBonusPoison(g, null, 'Ed').every((f) => f.by === 'Ed'));
+  assert.equal(game.addBonusFruit(g).by, undefined);
+  game.addBonusKey(g, null, 'Flo');
+  assert.equal(g.locks[0].by, 'Flo');
+  const k = g.keys[0];
+  const h = g.snake[0];
+  k.x = h.x + 1;
+  k.y = h.y;
+  assert.equal(step(g), 'unlock');
+  assert.equal(g.foods.find((f) => f.keyed).by, 'Flo');
+
+  const b = running({ mode: 'classic' });
+  game.addBonusBox(b, null, 'Gus');
+  const box = b.boxes[0];
+  assert.equal(box.by, 'Gus');
+  const t = b.targets[0];
+  const bh = b.snake[0];
+  box.x = bh.x + 1;
+  box.y = bh.y;
+  t.x = bh.x + 2;
+  t.y = bh.y;
+  assert.equal(step(b), 'release');
+  assert.equal(b.foods.find((f) => f.boxed).by, 'Gus');
+});
+
 test('chat drops keep out of mine fields while there’s room elsewhere', async () => {
   const game = await import('../src/game.js');
   for (let seed = 1; seed < 25; seed++) {

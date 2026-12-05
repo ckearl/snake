@@ -80,11 +80,13 @@ export function parsePresetJson(text, kind, clean) {
 
 // ---------- what a preset holds ----------
 
-// Every chat command's switch and cooldown, and the all-of-chat limit.
+// Every chat command's switch and cooldown, the all-of-chat limit, and
+// whether chat's fruit wear their dropper's name (off unless saved as on).
 export function cleanStreamSettings(raw) {
   return {
     commands: loadCommandConfig(isObj(raw?.commands) ? raw.commands : {}, { legacy: false }),
     limit: cleanLimit(isObj(raw?.limit) ? raw.limit : {}),
+    names: raw?.names === true,
   };
 }
 

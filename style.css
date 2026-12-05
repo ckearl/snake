@@ -452,6 +452,10 @@ svg .fill { fill: currentColor; stroke: none; }
 }
 .per-minute input { width: 60px; text-align: right; }
 .per-minute .hint { flex-basis: 100%; font-size: 13px; opacity: 0.6; }
+.toggle-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 12px; }
+.toggle-row .switch { flex: none; }
+.toggle-row label[for] { cursor: pointer; }
+.toggle-row .hint { flex-basis: 100%; font-size: 13px; opacity: 0.6; }
 .cooldown { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
 .cooldown input { width: 66px; text-align: right; }
 .cooldown span { opacity: 0.7; }

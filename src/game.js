@@ -292,7 +292,7 @@ export function step(state) {
         return win(state);
       } else {
         const fresh = {
-          ...spot, id: state.nextId++, ...(box.bonus && { bonus: true }), ...(box.pick && { pick: box.pick }), ...(box.slot && { slot: box.slot }),
+          ...spot, id: state.nextId++, ...(box.bonus && { bonus: true }), ...(box.pick && { pick: box.pick }), ...(box.by && { by: box.by }), ...(box.slot && { slot: box.slot }),
         };
         if (target) target.box = fresh.id;
         state.boxes.push(fresh);
@@ -522,7 +522,7 @@ function unlock(state, key) {
       continue;
     }
     const f = { x: lock.x, y: lock.y, id: state.nextId++, keyed: true, shape: lock.shape,
-      ...(lock.bonus && { bonus: true }), ...(lock.pick && { pick: lock.pick }) };
+      ...(lock.bonus && { bonus: true }), ...(lock.pick && { pick: lock.pick }), ...(lock.by && { by: lock.by }) };
     state.foods.push(f);
     out.push(f);
   }
@@ -544,7 +544,7 @@ const shuffled = (state, arr) => {
 // In a blend: `box` – the lock will hold a box, so it needs a box's clear ring,
 // and the box's target is laid out now too (key, lock and target);
 // `portal` – two locks with one shape, opened by the one key.
-export function spawnKeyPair(state, { bonus = false, pick = null, box = false, portal = false } = {}) {
+export function spawnKeyPair(state, { bonus = false, pick = null, by = null, box = false, portal = false } = {}) {
   const h = state.snake[0];
   const used = new Set(state.locks.map((l) => l.shape));
   const shapes = KEY_SHAPES.filter((k) => !used.has(k));
@@ -568,7 +568,7 @@ export function spawnKeyPair(state, { bonus = false, pick = null, box = false, p
   const key = cells.find((c) => !near(c, lock) && !near(c, lock2) && !(target && same(c, target)));
   if (!key) return false;
   const id = state.nextId++;
-  const extra = { ...(bonus && { bonus: true }), ...(pick && { pick }), ...(box && { slot: `s${id}` }) };
+  const extra = { ...(bonus && { bonus: true }), ...(pick && { pick }), ...(by && { by }), ...(box && { slot: `s${id}` }) };
   if (box) {
     const boxId = state.nextId++;
     state.locks.push({ ...lock, id, shape, box: boxId, ...extra });
@@ -657,7 +657,8 @@ function pushBox(state, box, dest, body) {
     state.boxes = state.boxes.filter((b) => b !== box);
     state.targets = state.targets.filter((t) => t !== target);
     revealFruit(state, dest, {
-      boxed: true, ...(box.bonus && { bonus: true }), ...(box.pick && { pick: box.pick }), ...(box.slot && { slot: box.slot }),
+      boxed: true, ...(box.bonus && { bonus: true }), ...(box.pick && { pick: box.pick }), ...(box.by && { by: box.by }),
+      ...(box.slot && { slot: box.slot }),
     });
     return 'release';
   }
@@ -715,12 +716,13 @@ function pickOutsideFields(state, cells) {
 }
 
 // Drop a new box and its target. Returns false if there's no room for both.
-export function spawnPuzzle(state, { bonus = false, pick = null } = {}) {
+export function spawnPuzzle(state, { bonus = false, pick = null, by = null } = {}) {
   const box = placeBox(state);
   if (!box) return false;
   box.id = state.nextId++;
   if (bonus) box.bonus = true;
   if (pick) box.pick = pick;
+  if (by) box.by = by;
   state.boxes.push(box);
   const target = placeTarget(state, box);
   if (!target) {
@@ -1289,14 +1291,16 @@ function makeFlyer(state, f, kind) {
 
 // ---------- chat / external actions ----------
 // Drop one extra winged fruit (any mode). It's a bonus: not replaced once eaten.
-// `pick` (chat's choice of fruit, e.g. 'apple') rides along on everything a
-// chat command drops, and on the fruit a chat lock or box lets out.
-export function addBonusFlyer(state, pick = null) {
+// `pick` (chat's choice of fruit, e.g. 'apple') and `by` (who in chat dropped
+// it, for its name tag) ride along on everything a chat command drops, and on
+// the fruit a chat lock or box lets out.
+export function addBonusFlyer(state, pick = null, by = null) {
   const f = placeFood(state);
   if (!f) return null;
   f.id = state.nextId++;
   f.bonus = true;
   if (pick) f.pick = pick;
+  if (by) f.by = by;
   makeFlyer(state, f, 'winged');
   state.foods.push(f);
   return f;
@@ -1304,22 +1308,24 @@ export function addBonusFlyer(state, pick = null) {
 
 // A bonus fruit with walls on it (shield mode's fruit, in any mode).
 // A plain bonus fruit on the grid.
-export function addBonusFruit(state, pick = null) {
+export function addBonusFruit(state, pick = null, by = null) {
   const f = placeAway(state);
   if (!f) return null;
   f.id = state.nextId++;
   f.bonus = true;
   if (pick) f.pick = pick;
+  if (by) f.by = by;
   state.foods.push(f);
   return f;
 }
 
-export function addBonusShield(state, pick = null) {
+export function addBonusShield(state, pick = null, by = null) {
   const f = placeAway(state);
   if (!f) return null;
   f.id = state.nextId++;
   f.bonus = true;
   if (pick) f.pick = pick;
+  if (by) f.by = by;
   addShields(state, f);
   if (!f.shields.length) {
     // Chat asked for a shield: make sure there is one.
@@ -1336,15 +1342,15 @@ export function addBonusShield(state, pick = null) {
 
 // A bonus key + lock (with its fruit), a box + target, or a portal pair. None
 // of them count toward the mode's own fruit, and none are replaced once eaten.
-export function addBonusKey(state, pick = null) {
-  return spawnKeyPair(state, { bonus: true, pick });
+export function addBonusKey(state, pick = null, by = null) {
+  return spawnKeyPair(state, { bonus: true, pick, by });
 }
 
-export function addBonusBox(state, pick = null) {
-  return spawnPuzzle(state, { bonus: true, pick });
+export function addBonusBox(state, pick = null, by = null) {
+  return spawnPuzzle(state, { bonus: true, pick, by });
 }
 
-export function addBonusPortal(state, pick = null) {
+export function addBonusPortal(state, pick = null, by = null) {
   const a = placeAway(state);
   if (!a) return null;
   state.foods.push(a);
@@ -1358,12 +1364,13 @@ export function addBonusPortal(state, pick = null) {
   b.id = state.nextId++;
   a.bonus = b.bonus = true;
   if (pick) a.pick = b.pick = pick;
+  if (by) a.by = b.by = by;
   state.foods.push(b);
   return [a, b];
 }
 
 // A bonus fruit and a poison one alongside it.
-export function addBonusPoison(state, pick = null) {
+export function addBonusPoison(state, pick = null, by = null) {
   const f = spawnPoisonFruit(state, false);
   if (!f) return null;
   const p = spawnPoisonFruit(state, true);
@@ -1373,6 +1380,7 @@ export function addBonusPoison(state, pick = null) {
   }
   f.bonus = p.bonus = true;
   if (pick) f.pick = p.pick = pick;
+  if (by) f.by = p.by = by;
   return [f, p];
 }
 

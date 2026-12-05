@@ -22,7 +22,7 @@ import {
 } from './effects.js';
 import { sfx, isMuted, setMuted } from './sound.js';
 import {
-  CommandRouter, matchOption, COMMANDS, loadCommandConfig, DEFAULT_LIMIT, cleanLimit,
+  CommandRouter, matchOption, COMMANDS, loadCommandConfig, DEFAULT_LIMIT, cleanLimit, nameTag,
 } from './commands.js';
 import { TwitchChat } from './chat.js';
 
@@ -915,6 +915,7 @@ function tongueOut(t) {
 function drawGame(t) {
   if (!game || !boardCtx) return;
   const ctx = boardCtx;
+  tags = [];
   drawBoard(ctx, game.cols, game.rows, cell);
 
   // Wall blocks (wall mode), popping in when they appear.
@@ -962,6 +963,7 @@ function drawGame(t) {
     if (f.fly === 'winged' || f.fly === 'both') drawWings(ctx, cx, cy, size, Math.floor((t + (f.id ?? 0) * 97) / 130) % 2 === 0);
     const lift = flying ? 0 : fruitHop(t, f.id ?? f.x * 31 + f.y);
     drawFruit(ctx, fruitKind(f), cx - size / 2, cy - size / 2 - cell * 0.03, size, { shadow: !flying, poison: f.poison, lift });
+    if (f.by) tags.push({ by: f.by, cx, top: cy - size / 2 - lift, bottom: cy + size / 2 });
     if (f.poison) drawPoisonBubbles(ctx, cx, cy, size, t, f.id ?? 0);
     // A flying fruit's walls ride along with it, sized to the smaller fruit.
     const sc = flying ? FLY_SHIELD : 1;
@@ -1023,8 +1025,43 @@ function drawGame(t) {
     drawSnake(ctx, game.snake, cell, opts);
   }
 
+  drawNameTags(ctx);
+
   confetti = confetti.filter((c) => t - c.t0 < CONFETTI_MS);
   for (const c of confetti) drawConfetti(ctx, c.pieces, t - c.t0, cell);
+}
+
+// Name tags: over each fruit (or lock, or box) someone in chat dropped, when
+// the stream panel has them on. Collected while drawing, drawn over the snake.
+// A tag that won't fit above the board's top edge goes under its piece.
+let tags = [];
+function drawNameTags(ctx) {
+  if (!chatNames || !tags.length) return;
+  const w = game.cols * cell;
+  const h = game.rows * cell;
+  const px = Math.max(9, Math.round(cell * 0.3));
+  const padX = Math.round(px * 0.4);
+  const tagH = Math.round(px * 1.25);
+  const gap = Math.max(1, Math.round(cell * 0.04));
+  ctx.save();
+  ctx.font = `700 ${px}px "Pixelify Sans", ui-monospace, monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const tag of tags) {
+    const text = nameTag(tag.by);
+    if (!text) continue;
+    const tw = Math.ceil(ctx.measureText(text).width) + padX * 2;
+    const x = Math.round(Math.min(w - tw, Math.max(0, tag.cx - tw / 2)));
+    let y = Math.round(tag.top - gap - tagH);
+    if (y < 0) y = Math.round(Math.min(h - tagH, tag.bottom + gap));
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+    ctx.beginPath();
+    ctx.roundRect(x, y, tw, tagH, Math.round(tagH * 0.3));
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.fillText(text, x + tw / 2, y + tagH / 2 + 1);
+  }
+  ctx.restore();
 }
 
 const FLY_SHIELD = 0.85; // a flying fruit's walls, as a fraction of a square
@@ -1042,7 +1079,10 @@ function fruitHop(t, id) {
 // An opened lock pops up and away as its fruit appears; an eaten key shrinks.
 const LOCK_POP_MS = 320;
 function drawKeysAndLocks(ctx, t) {
-  for (const l of game.locks) drawLock(ctx, l.shape, l.x, l.y, cell);
+  for (const l of game.locks) {
+    drawLock(ctx, l.shape, l.x, l.y, cell);
+    if (l.by) tags.push({ by: l.by, cx: (l.x + 0.5) * cell, top: l.y * cell, bottom: (l.y + 1) * cell });
+  }
   lockGone = lockGone.filter((g) => t - g.t0 < (g.key ? tickMs() : LOCK_POP_MS));
   for (const g of lockGone) {
     if (g.key) drawKey(ctx, g.shape, g.x, g.y, cell, { scale: 1 - (t - g.t0) / tickMs() });
@@ -1067,6 +1107,7 @@ function drawBoxes(ctx, t, alpha) {
     const x = prev && alpha < 1 ? prev.x + (b.x - prev.x) * alpha : b.x;
     const y = prev && alpha < 1 ? prev.y + (b.y - prev.y) * alpha : b.y;
     drawBox(ctx, x, y, cell, p < 1 ? 0.3 + 0.85 * p - 0.15 * p * p : 1);
+    if (b.by) tags.push({ by: b.by, cx: (x + 0.5) * cell, top: y * cell, bottom: (y + 1) * cell });
   }
   for (const id of boxBorn.keys()) if (!game.boxes.some((b) => b.id === id)) boxBorn.delete(id);
 
@@ -1549,42 +1590,43 @@ const ACTIONS = {
 
   // Bonus fruit (and the other modes' pieces), dropped into whatever mode is
   // being played. Each takes an optional fruit: !box pineapple, !fly grape.
-  fruit(arg) {
+  // The viewer's name goes on what they drop, for its name tag.
+  fruit(arg, user) {
     if (!inRound()) return null;
     const pick = chatFruit(arg);
-    if (!addBonusFruit(game, pick)) return null;
+    if (!addBonusFruit(game, pick, user)) return null;
     sfx.eat();
     return `dropped ${aFruit(pick)}`;
   },
 
-  fly(arg) {
+  fly(arg, user) {
     if (!inRound()) return null;
     const pick = chatFruit(arg);
-    if (!addBonusFlyer(game, pick)) return null;
+    if (!addBonusFlyer(game, pick, user)) return null;
     sfx.portal();
     return `released ${aFruit(pick, 'flying')}`;
   },
 
-  shield(arg) {
+  shield(arg, user) {
     if (!inRound()) return null;
     const pick = chatFruit(arg);
-    if (!addBonusShield(game, pick)) return null;
+    if (!addBonusShield(game, pick, user)) return null;
     sfx.wall();
     return `added ${aFruit(pick, 'shielded')}`;
   },
 
-  key(arg) {
+  key(arg, user) {
     if (!inRound()) return null;
     const pick = chatFruit(arg);
-    if (!addBonusKey(game, pick)) return 'tried to add a key, but there was no room';
+    if (!addBonusKey(game, pick, user)) return 'tried to add a key, but there was no room';
     sfx.unlock();
     return pick ? `locked ${aFruit(pick)} away (find the key)` : 'added a key and its lock';
   },
 
-  box(arg) {
+  box(arg, user) {
     if (!inRound()) return null;
     const pick = chatFruit(arg);
-    if (!addBonusBox(game, pick)) return 'tried to add a box, but there was no room';
+    if (!addBonusBox(game, pick, user)) return 'tried to add a box, but there was no room';
     sfx.push();
     return pick ? `boxed up ${aFruit(pick)}` : 'added a box and its target';
   },
@@ -1603,18 +1645,18 @@ const ACTIONS = {
     return `made the snake a twin for ${CHAT_TWIN_FRUITS} fruits`;
   },
 
-  portal(arg) {
+  portal(arg, user) {
     if (!inRound()) return null;
     const pick = chatFruit(arg);
-    if (!addBonusPortal(game, pick)) return null;
+    if (!addBonusPortal(game, pick, user)) return null;
     sfx.portal();
     return pick ? `opened a ${FRUITS[pick].name.toLowerCase()} portal` : 'opened a portal';
   },
 
-  poison(arg) {
+  poison(arg, user) {
     if (!inRound()) return null;
     const pick = chatFruit(arg);
-    if (!addBonusPoison(game, pick)) return null;
+    if (!addBonusPoison(game, pick, user)) return null;
     sfx.poison();
     return `added ${aFruit(pick)} and a poison one`;
   },
@@ -1727,7 +1769,7 @@ function aFruit(pick, adj = '') {
 
 // Run an action on behalf of a viewer and credit them on screen.
 function runAction(action, arg, user) {
-  const what = ACTIONS[action]?.(arg);
+  const what = ACTIONS[action]?.(arg, user);
   if (what) toast(user, what);
 }
 
@@ -1772,6 +1814,17 @@ function saveCommandConfig() {
   router.setConfig(commandConfig);
   refreshPresets();
 }
+// Name tags: chat's fruit (and the lock or box holding one) wear the name of
+// whoever dropped it. Remembered, and part of a stream preset.
+let chatNames = store.get('snake.chatNames', '0') === '1';
+function setChatNames(on) {
+  chatNames = on;
+  store.set('snake.chatNames', on ? '1' : '0');
+  $('chat-names').checked = on;
+  refreshPresets();
+}
+$('chat-names').addEventListener('change', (e) => setChatNames(e.currentTarget.checked));
+
 // C turns chat's commands off and on (the connection stays up). Remembered.
 let chatPaused = store.get('snake.chatPaused', '0') === '1';
 function toggleChatCommands() {
@@ -1845,6 +1898,7 @@ function syncChannelStatus() {
 
 function syncStreamPanel() {
   $('channel-input').value = store.get('snake.channel', '');
+  $('chat-names').checked = chatNames;
   syncChannelStatus();
   syncChatLimit();
   // Two columns: the first group on the left, the rest on the right.
@@ -2091,11 +2145,12 @@ presetBars.push(mountPresetBar($('game-presets'), {
 }));
 presetBars.push(mountPresetBar($('stream-presets'), {
   kind: 'stream', storageKey: 'snake.presets.stream', store, clean: cleanStreamSettings,
-  getSettings: () => JSON.parse(JSON.stringify({ commands: commandConfig, limit: chatLimit })),
+  getSettings: () => JSON.parse(JSON.stringify({ commands: commandConfig, limit: chatLimit, names: chatNames })),
   applySettings(st) {
     commandConfig = st.commands;
     saveCommandConfig();
     setChatLimit(st.limit);
+    setChatNames(st.names);
     syncStreamPanel();
   },
 }));

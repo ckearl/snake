@@ -43,6 +43,12 @@ test('stream settings: unknown commands dropped, missing ones defaulted', () => 
   assert.deepEqual(s.limit, { count: 7, minutes: DEFAULT_LIMIT.minutes });
 });
 
+test('stream settings: name tags are on only when saved as on (older presets had none)', () => {
+  assert.equal(cleanStreamSettings({}).names, false);
+  assert.equal(cleanStreamSettings({ names: 'yes' }).names, false);
+  assert.equal(cleanStreamSettings({ names: true }).names, true);
+});
+
 test('export then import round-trips', () => {
   const settings = cleanGame({ theme: 'desert' });
   const text = exportPreset('game', { name: 'Chill', settings });

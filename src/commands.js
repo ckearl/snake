@@ -143,3 +143,10 @@ export class CommandRouter {
     return { action, arg: cmd.arg, user: msg.user };
   }
 }
+
+// The name tag over a fruit someone in chat dropped: the first 12 characters
+// of their name (an emoji counts as one).
+export const NAME_TAG_CHARS = 12;
+export function nameTag(user) {
+  return Array.from(String(user ?? '').trim()).slice(0, NAME_TAG_CHARS).join('');
+}

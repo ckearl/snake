@@ -14,7 +14,8 @@ function make(tag, props = {}, ...kids) {
 const button = (text, cls = '') => make('button', { type: 'button', className: `mini-btn ${cls}`.trim(), textContent: text });
 
 export function mountPresetBar(host, { kind, storageKey, store, getSettings, applySettings, clean }) {
-  let list = loadPresets(store.get(storageKey, '[]'));
+  // Cleaned on load, so a preset saved before a setting existed still matches.
+  let list = loadPresets(store.get(storageKey, '[]')).map((p) => ({ ...p, settings: clean(p.settings) }));
   let selected = null; // the preset last picked or saved: what ⋯ acts on
   let msgTimer = 0;
 

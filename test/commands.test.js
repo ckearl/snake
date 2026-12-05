@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCommand, matchOption, CommandRouter, loadCommandConfig, COMMANDS } from '../src/commands.js';
+import { parseCommand, matchOption, CommandRouter, loadCommandConfig, COMMANDS, nameTag } from '../src/commands.js';
 import { SKINS, THEMES } from '../src/themes.js';
 import { FRUITS } from '../src/fruits.js';
 import { SPEEDS } from '../src/game.js';
@@ -161,4 +161,14 @@ test('cleanLimit: junk and out-of-range values settle to something sensible', as
   assert.deepEqual(cleanLimit({ count: 999, minutes: 999 }), { count: 60, minutes: 60 });
   assert.deepEqual(cleanLimit({ count: 3, minutes: 0.2 }), { count: 3, minutes: 0.5 });
   assert.deepEqual(cleanLimit({ count: 3, minutes: 1.3 }), { count: 3, minutes: 1.5 });
+});
+
+test('name tags: the first 12 characters of the name, emoji counted as one', () => {
+  assert.equal(nameTag('Short'), 'Short');
+  assert.equal(nameTag('ExactlyTwelv'), 'ExactlyTwelv');
+  assert.equal(nameTag('ThisNameIsWayTooLong'), 'ThisNameIsWa');
+  assert.equal(nameTag('  padded  '), 'padded');
+  assert.equal(nameTag('🐍🐍🐍🐍🐍🐍🐍🐍🐍🐍🐍🐍🐍'), '🐍'.repeat(12));
+  assert.equal(nameTag(''), '');
+  assert.equal(nameTag(undefined), '');
 });
