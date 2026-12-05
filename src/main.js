@@ -1951,6 +1951,7 @@ const fmtMs = (ms) => `${ms > 0 ? '+' : ''}${ms}ms`;
 const calibration = createCalibration({
   canvas: $('cal-canvas'),
   tickMs: () => tickMs(),
+  fruit: (i) => iconFruit(i),
   onHit(ms) {
     const hits = $('cal-hits');
     hits.textContent = `${hits.textContent}  ${fmtMs(ms)}`.trim();
